@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <Title>WindowShot</Title>
+    <Product>WindowShot</Product>
+    <Version>0.1.0</Version>
+    <Description>Минимальное приложение для захвата активного окна в буфер обмена Windows.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <AssemblyName>WindowShot</AssemblyName>
+    <RootNamespace>WindowShot</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+</Project>
