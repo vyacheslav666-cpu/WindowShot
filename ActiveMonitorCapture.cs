@@ -4,9 +4,9 @@ using System.Runtime.InteropServices;
 
 namespace WindowShot;
 
-internal sealed class ActiveWindowCapture
+internal sealed class ActiveMonitorCapture
 {
-    private const int DwmwaExtendedFrameBounds = 9;
+    private const uint MonitorDefaultToNearest = 2;
     private const int Srccopy = 0x00CC0020;
     private const int CaptureBlt = 0x40000000;
 
@@ -18,38 +18,32 @@ internal sealed class ActiveWindowCapture
             throw new InvalidOperationException("Не удалось определить активное окно.");
         }
 
-        var bounds = GetVisibleBounds(windowHandle);
+        var monitorHandle = MonitorFromWindow(windowHandle, MonitorDefaultToNearest);
+        if (monitorHandle == IntPtr.Zero)
+        {
+            throw new InvalidOperationException("Не удалось определить активный монитор.");
+        }
+
+        var monitorInfo = new MonitorInfo
+        {
+            Size = Marshal.SizeOf<MonitorInfo>()
+        };
+
+        if (!GetMonitorInfo(monitorHandle, ref monitorInfo))
+        {
+            throw new InvalidOperationException("Не удалось получить границы активного монитора.");
+        }
+
+        var bounds = monitorInfo.Monitor;
         var width = bounds.Right - bounds.Left;
         var height = bounds.Bottom - bounds.Top;
 
         if (width <= 0 || height <= 0)
         {
-            throw new InvalidOperationException("Активное окно не имеет видимой области.");
+            throw new InvalidOperationException("Активный монитор не имеет видимой области.");
         }
 
         return CaptureScreenArea(bounds.Left, bounds.Top, width, height);
-    }
-
-    private static Rect GetVisibleBounds(IntPtr windowHandle)
-    {
-        // DWM возвращает видимые границы без невидимой рамки изменения размера.
-        var result = DwmGetWindowAttribute(
-            windowHandle,
-            DwmwaExtendedFrameBounds,
-            out var bounds,
-            Marshal.SizeOf<Rect>());
-
-        if (result == 0)
-        {
-            return bounds;
-        }
-
-        if (!GetWindowRect(windowHandle, out bounds))
-        {
-            throw new Win32Exception(Marshal.GetLastWin32Error());
-        }
-
-        return bounds;
     }
 
     private static Bitmap CaptureScreenArea(int left, int top, int width, int height)
@@ -132,19 +126,28 @@ internal sealed class ActiveWindowCapture
         public int Bottom;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public Rect Monitor;
+        public Rect WorkArea;
+        public uint Flags;
+    }
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
-    [DllImport("user32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetWindowRect(IntPtr windowHandle, out Rect rectangle);
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmGetWindowAttribute(
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(
         IntPtr windowHandle,
-        int attribute,
-        out Rect value,
-        int valueSize);
+        uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(
+        IntPtr monitorHandle,
+        ref MonitorInfo monitorInfo);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr GetDC(IntPtr windowHandle);

@@ -9,7 +9,7 @@
     <Title>WindowShot</Title>
     <Product>WindowShot</Product>
     <Version>0.1.0</Version>
-    <Description>Минимальное приложение для захвата активного окна в буфер обмена Windows.</Description>
+    <Description>Минимальное приложение для захвата активного монитора в буфер обмена Windows.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <AssemblyName>WindowShot</AssemblyName>
     <RootNamespace>WindowShot</RootNamespace>

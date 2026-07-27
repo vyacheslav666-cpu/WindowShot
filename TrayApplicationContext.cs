@@ -4,7 +4,7 @@ namespace WindowShot;
 
 internal sealed class TrayApplicationContext : ApplicationContext
 {
-    private readonly ActiveWindowCapture _capture = new();
+    private readonly ActiveMonitorCapture _capture = new();
     private readonly ClipboardService _clipboard = new();
     private readonly SettingsStore _settingsStore = new();
     private readonly HotkeyManager _hotkey = new();
@@ -43,7 +43,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         };
         _notifyIcon.DoubleClick += (_, _) => ShowSettings();
 
-        _hotkey.Pressed += (_, _) => CaptureActiveWindow();
+        _hotkey.Pressed += (_, _) => CaptureActiveMonitor();
         if (!_hotkey.TryRegister(savedHotkey, out var errorMessage))
         {
             _settingsForm.ShowHotkeyError(errorMessage!);
@@ -61,11 +61,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         if (!_disposed)
         {
-            CaptureActiveWindow();
+            CaptureActiveMonitor();
         }
     }
 
-    private void CaptureActiveWindow()
+    private void CaptureActiveMonitor()
     {
         try
         {
