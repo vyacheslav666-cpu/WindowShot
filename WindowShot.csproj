@@ -15,4 +15,9 @@
     <RootNamespace>WindowShot</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="assets\shutter.mp3"
+                      LogicalName="WindowShot.Assets.shutter.mp3" />
+  </ItemGroup>
 </Project>

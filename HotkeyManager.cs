@@ -18,8 +18,8 @@ internal sealed class HotkeyManager : NativeWindow, IDisposable
     private readonly HookProcedure _hookProcedure;
     private HotkeyGesture? _current;
     private HotkeyModifiers _pressedModifiers;
+    private Keys _hookHotkeyPressedKey;
     private IntPtr _hookHandle;
-    private long? _lastPressTick;
     private bool _registered;
     private bool _disposed;
 
@@ -82,6 +82,7 @@ internal sealed class HotkeyManager : NativeWindow, IDisposable
         {
             UnregisterHotKey(Handle, HotkeyId);
             _registered = false;
+            _hookHotkeyPressedKey = Keys.None;
         }
     }
 
@@ -140,15 +141,15 @@ internal sealed class HotkeyManager : NativeWindow, IDisposable
 
     protected override void WndProc(ref Message message)
     {
-        if ((message.Msg == WmHotkey && message.WParam.ToInt32() == HotkeyId) ||
-            message.Msg == WmHookHotkey)
+        var receivedFromHook = message.Msg == WmHookHotkey;
+        var receivedFromRegisterHotKey =
+            _hookHandle == IntPtr.Zero &&
+            message.Msg == WmHotkey &&
+            message.WParam.ToInt32() == HotkeyId;
+
+        if (receivedFromHook || receivedFromRegisterHotKey)
         {
-            var currentTick = Environment.TickCount64;
-            if (_lastPressTick is null || currentTick - _lastPressTick >= 250)
-            {
-                _lastPressTick = currentTick;
-                Pressed?.Invoke(this, EventArgs.Empty);
-            }
+            Pressed?.Invoke(this, EventArgs.Empty);
         }
 
         base.WndProc(ref message);
@@ -196,8 +197,11 @@ internal sealed class HotkeyManager : NativeWindow, IDisposable
                 _pressedModifiers | ReadPressedModifiers(),
                 key);
 
-            if (_registered && _current == gesture)
+            if (_registered &&
+                _current == gesture &&
+                _hookHotkeyPressedKey == Keys.None)
             {
+                _hookHotkeyPressedKey = key;
                 PostMessage(Handle, WmHookHotkey, IntPtr.Zero, IntPtr.Zero);
             }
         }
@@ -208,6 +212,10 @@ internal sealed class HotkeyManager : NativeWindow, IDisposable
                 _pressedModifiers &= ~modifier;
             }
 
+            if (_hookHotkeyPressedKey == key)
+            {
+                _hookHotkeyPressedKey = Keys.None;
+            }
         }
 
         return CallNextHookEx(_hookHandle, code, message, data);

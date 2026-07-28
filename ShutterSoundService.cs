@@ -1,78 +1,80 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace WindowShot;
 
 internal sealed class ShutterSoundService
 {
-    private const uint SndMemory = 0x0004;
-    private const uint SndNodefault = 0x0002;
-    private const int SampleRate = 22050;
-    private static readonly byte[] Sound = CreateSound();
+    private const string ResourceName = "WindowShot.Assets.shutter.mp3";
+    private static readonly byte[] Sound = LoadSound();
 
     public void Play()
     {
-        // SND_SYNC гарантирует, что массив WAV остаётся в памяти до конца короткого звука.
-        PlaySound(Sound, IntPtr.Zero, SndMemory | SndNodefault);
-    }
-
-    private static byte[] CreateSound()
-    {
-        const int durationMilliseconds = 105;
-        var sampleCount = SampleRate * durationMilliseconds / 1000;
-        var pcmSize = sampleCount * sizeof(short);
-        var wav = new byte[44 + pcmSize];
-
-        WriteAscii(wav, 0, "RIFF");
-        WriteInt32(wav, 4, 36 + pcmSize);
-        WriteAscii(wav, 8, "WAVE");
-        WriteAscii(wav, 12, "fmt ");
-        WriteInt32(wav, 16, 16);
-        WriteInt16(wav, 20, 1);
-        WriteInt16(wav, 22, 1);
-        WriteInt32(wav, 24, SampleRate);
-        WriteInt32(wav, 28, SampleRate * sizeof(short));
-        WriteInt16(wav, 32, sizeof(short));
-        WriteInt16(wav, 34, 16);
-        WriteAscii(wav, 36, "data");
-        WriteInt32(wav, 40, pcmSize);
-
-        var random = new Random(1984);
-        for (var index = 0; index < sampleCount; index++)
+        if (Sound.Length == 0)
         {
-            var time = index / (double)SampleRate;
-            var firstClick = Envelope(time, 0.000, 0.026);
-            var secondClick = Envelope(time, 0.047, 0.035);
-            var noise = random.NextDouble() * 2.0 - 1.0;
-            var tone = Math.Sin(2.0 * Math.PI * 1450.0 * time);
-            var sample = (short)(short.MaxValue * (noise * 0.72 + tone * 0.28) *
-                                 Math.Min(1.0, firstClick + secondClick) * 0.55);
-            WriteInt16(wav, 44 + index * sizeof(short), sample);
+            return;
         }
 
-        return wav;
+        var temporaryFile = Path.Combine(
+            Path.GetTempPath(),
+            $"WindowShot-{Guid.NewGuid():N}.mp3");
+        var alias = $"WindowShotShutter{Guid.NewGuid():N}";
+
+        try
+        {
+            File.WriteAllBytes(temporaryFile, Sound);
+
+            // MCI позволяет воспроизвести встроенный MP3 штатными средствами Windows.
+            if (MciSendString(
+                    $"open \"{temporaryFile}\" type mpegvideo alias {alias}",
+                    null,
+                    0,
+                    IntPtr.Zero) != 0)
+            {
+                return;
+            }
+
+            MciSendString($"play {alias} wait", null, 0, IntPtr.Zero);
+        }
+        catch
+        {
+            // Ошибка звука не должна отменять уже сделанный снимок.
+        }
+        finally
+        {
+            MciSendString($"close {alias}", null, 0, IntPtr.Zero);
+
+            try
+            {
+                File.Delete(temporaryFile);
+            }
+            catch
+            {
+                // Временный файл будет очищен Windows позднее.
+            }
+        }
     }
 
-    private static double Envelope(double time, double start, double duration)
+    private static byte[] LoadSound()
     {
-        var elapsed = time - start;
-        return elapsed >= 0 && elapsed < duration
-            ? Math.Pow(1.0 - elapsed / duration, 3)
-            : 0.0;
+        using var stream = Assembly
+            .GetExecutingAssembly()
+            .GetManifestResourceStream(ResourceName);
+
+        if (stream is null)
+        {
+            return [];
+        }
+
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
     }
 
-    private static void WriteAscii(byte[] target, int offset, string value) =>
-        System.Text.Encoding.ASCII.GetBytes(value, target.AsSpan(offset));
-
-    private static void WriteInt16(byte[] target, int offset, short value) =>
-        BitConverter.TryWriteBytes(target.AsSpan(offset), value);
-
-    private static void WriteInt32(byte[] target, int offset, int value) =>
-        BitConverter.TryWriteBytes(target.AsSpan(offset), value);
-
-    [DllImport("winmm.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool PlaySound(
-        byte[] sound,
-        IntPtr moduleHandle,
-        uint flags);
+    [DllImport("winmm.dll", EntryPoint = "mciSendStringW", CharSet = CharSet.Unicode)]
+    private static extern int MciSendString(
+        string command,
+        System.Text.StringBuilder? returnValue,
+        int returnLength,
+        IntPtr callback);
 }
