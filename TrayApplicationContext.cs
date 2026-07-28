@@ -6,6 +6,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 {
     private readonly ActiveMonitorCapture _capture = new();
     private readonly ClipboardService _clipboard = new();
+    private readonly ShutterSoundService _shutterSound = new();
     private readonly SettingsStore _settingsStore = new();
     private readonly HotkeyManager _hotkey = new();
     private readonly SingleInstanceCoordinator _instanceCoordinator;
@@ -71,6 +72,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             using var image = _capture.Capture();
             _clipboard.SetImage(image);
+            _shutterSound.Play();
             ShowNotification(
                 "Снимок скопирован",
                 "Изображение помещено в буфер обмена.",

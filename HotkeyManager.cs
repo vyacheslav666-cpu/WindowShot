@@ -18,9 +18,8 @@ internal sealed class HotkeyManager : NativeWindow, IDisposable
     private readonly HookProcedure _hookProcedure;
     private HotkeyGesture? _current;
     private HotkeyModifiers _pressedModifiers;
-    private Keys _suppressedKey;
     private IntPtr _hookHandle;
-    private long _lastPressTick;
+    private long? _lastPressTick;
     private bool _registered;
     private bool _disposed;
 
@@ -145,7 +144,7 @@ internal sealed class HotkeyManager : NativeWindow, IDisposable
             message.Msg == WmHookHotkey)
         {
             var currentTick = Environment.TickCount64;
-            if (currentTick - _lastPressTick >= 250)
+            if (_lastPressTick is null || currentTick - _lastPressTick >= 250)
             {
                 _lastPressTick = currentTick;
                 Pressed?.Invoke(this, EventArgs.Empty);
@@ -193,20 +192,13 @@ internal sealed class HotkeyManager : NativeWindow, IDisposable
                 return CallNextHookEx(_hookHandle, code, message, data);
             }
 
-            if (_suppressedKey == key)
-            {
-                return new IntPtr(1);
-            }
-
             var gesture = new HotkeyGesture(
                 _pressedModifiers | ReadPressedModifiers(),
                 key);
 
             if (_registered && _current == gesture)
             {
-                _suppressedKey = key;
                 PostMessage(Handle, WmHookHotkey, IntPtr.Zero, IntPtr.Zero);
-                return new IntPtr(1);
             }
         }
         else if (messageId is WmKeyUp or WmSysKeyUp)
@@ -216,11 +208,6 @@ internal sealed class HotkeyManager : NativeWindow, IDisposable
                 _pressedModifiers &= ~modifier;
             }
 
-            if (_suppressedKey == key)
-            {
-                _suppressedKey = Keys.None;
-                return new IntPtr(1);
-            }
         }
 
         return CallNextHookEx(_hookHandle, code, message, data);
